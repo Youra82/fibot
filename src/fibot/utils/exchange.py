@@ -702,13 +702,18 @@ class PapierExchange(Exchange):
       jaegerbot/zockerbot -> das Cockpit liest sie).
     - Wartende Limit-Orders mit angehaengtem SL/TP (wie Bitget presetStopLoss/-SurplusPrice):
       artifacts/papier/orders.json. Fill, wenn eine abgeschlossene 1m-Kerze ab der naechsten vollen Minute nach
-      dem Legen den Limitpreis erreicht (zum Limit bzw. zur besseren Eroeffnung bei einer Luecke), Maker 0,02 %.
+      dem Legen den Limitpreis um mindestens 1 Tick DURCHSTICHT (blosses Beruehren fuellt eine Maker-Order an
+      der Boerse oft nicht: Warteschlange), zum Limit bzw. zur besseren Eroeffnung bei einer Luecke, Maker 0,02 %.
       SL/TP gelten ab der Fill-Kerze (Stopp vor Ziel in derselben Kerze, wie PapierKonto.abrechnen).
+    - Beim Legen dieselbe Pruefung wie live (execution_guard.validate_bracket gegen den aktuellen Ticker).
+      Liegt das Limit schon im Markt (Kauf >= Ask, Verkauf <= Bid), fuellt es wie an der Boerse sofort als
+      Taker zum Ask/Bid, Gebuehr 0,06 %.
     - master_runner startet je Strategie einen eigenen Prozess; alle teilen ein Konto. Jeder Zugriff laeuft
       deshalb unter einer Dateisperre und liest den Stand vorher frisch von der Platte.
     """
     papier = True
     MAKER = 0.0002
+    TAKER = 0.0006
     ALLE_ABRECHNEN_MS = 60_000          # Abrechnung aller Symbole hoechstens einmal pro Minute (Kontostand)
     AUFBEWAHREN_MS = 30 * 86_400_000    # erledigte Orders 30 Tage behalten
 
@@ -816,8 +821,9 @@ class PapierExchange(Exchange):
             except Exception:
                 continue                       # Netz-Hickser: naechster Lauf prueft dieselben Kerzen
             kauf = o['side'] == 'buy'
+            tick = self._tick(o['symbol'], o['price'])
             for t, op, h, l, c, *_ in kerzen:
-                if (l <= o['price']) if kauf else (h >= o['price']):
+                if self.durchstochen(kauf, o['price'], l, h, tick):
                     self._fill(o, min(op, o['price']) if kauf else max(op, o['price']), t)
                     break
                 o['checked_ms'] = int(t + step)
@@ -855,14 +861,30 @@ class PapierExchange(Exchange):
             p['checked_ms'] = int(t + step)
         self.konto.funding_buchen(p, p['checked_ms'], kerzen)   # Funding bis zur zuletzt geprüften Kerze
 
-    def _fill(self, o, px, t):
+    @staticmethod
+    def durchstochen(kauf, preis, low, high, tick):
+        """Fuellt die 1m-Kerze eine wartende Maker-Limit-Order? Nur wenn der Preis mindestens 1 Tick durch das
+        Limit gehandelt hat (ohne bekannten Tick: echt darunter/darueber)."""
+        if tick:
+            return low <= preis - 0.5 * tick if kauf else high >= preis + 0.5 * tick
+        return low < preis if kauf else high > preis
+
+    def _tick(self, symbol, preis):
+        """Tick-Groesse wie im Live-place_limit_order_with_tpsl; None, wenn unbekannt/unplausibel."""
+        try:
+            tick = float(((self.markets or {}).get(symbol, {}).get('precision', {}) or {}).get('price'))
+            return tick if 0 < tick < float(preis) else None
+        except (TypeError, ValueError):
+            return None
+
+    def _fill(self, o, px, t, gebuehr=None):
         side = 'long' if o['side'] == 'buy' else 'short'
         k = self.konto
         if k.position(o['symbol'], side):
             o.update(status='canceled', grund='Position schon offen')
             return
         lev = o['lev']
-        margin, fee = o['amount'] * px / lev, o['amount'] * px * self.MAKER
+        margin, fee = o['amount'] * px / lev, o['amount'] * px * (self.MAKER if gebuehr is None else gebuehr)
         if margin + fee > k.s['cash'] + 1e-9:
             o.update(status='canceled', grund='zu wenig Guthaben beim Fill')
             return
@@ -936,10 +958,17 @@ class PapierExchange(Exchange):
             tp = float(self.price_to_precision(symbol, tp_price))
             if (side == 'buy' and not sl < px < tp) or (side == 'sell' and not tp < px < sl):
                 raise ccxt.InvalidOrder(f'Papier: SL/TP liegen falsch zum Limit ({sl} / {px} / {tp})')
+            # Dieselbe Pruefung wie live: Kurs schon jenseits von SL/TP -> ValueError (Aufrufer: sicher abgelehnt)
+            from fibot.utils.execution_guard import validate_bracket
+            ticker = self.fetch_ticker(symbol)
+            validate_bracket(side, px, sl, tp, ticker, tick_size=self._tick(symbol, px))
+            quote = float(ticker.get('ask' if side == 'buy' else 'bid') or ticker.get('last') or 0)
+            im_markt = quote > 0 and ((side == 'buy' and quote <= px) or (side == 'sell' and quote >= px))
             if client_oid and any(o.get('clientOid') == client_oid for o in self._alle()):
                 raise ccxt.InvalidOrder(f'Papier: clientOid {client_oid} schon vergeben')
             lev = self._lev.get(symbol, 1)
-            if amt * px / lev * (1 + self.MAKER * lev) > self.konto.s['cash'] - self._offene_margin() + 1e-9:
+            gebuehr = self.TAKER if im_markt else self.MAKER
+            if amt * px / lev * (1 + gebuehr * lev) > self.konto.s['cash'] - self._offene_margin() + 1e-9:
                 raise ccxt.InsufficientFunds('Papier: zu wenig freies Guthaben fuer die Limit-Order')
             now = self.konto.now()
             o = {'id': f'papier-{now}-{len(self._alle())}', 'clientOid': client_oid, 'symbol': symbol,
@@ -949,8 +978,12 @@ class PapierExchange(Exchange):
             alt = now - self.AUFBEWAHREN_MS
             self._orders['orders'] = [x for x in self._alle() if x['status'] == 'open' or x['created_ms'] >= alt]
             self._alle().append(o)
-            self._save_orders()
             logger.info(f"PAPIER Limit: {side.upper()} {amt} {symbol} @ {px} | SL {sl} | TP {tp}")
+            if im_markt:                          # wie an der Boerse: sofort als Taker zum Ask/Bid gefuellt
+                o['taker'] = True
+                self._fill(o, quote, now, gebuehr=self.TAKER)
+            self._save_orders()
+            self.konto.save()
             return self._ccxt_order(o)
 
     def place_limit_order(self, symbol: str, side: str, amount: float, price: float, reduce: bool = False,
