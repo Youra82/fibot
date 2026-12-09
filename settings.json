@@ -56,9 +56,9 @@
     },
     "schedule": {
       "_info": "day_of_week: 0=Montag, 6=Sonntag | hour: 0-23 (24h Format)",
-      "day_of_week": 2,
-      "hour": 3,
-      "minute": 0,
+      "day_of_week": 1,
+      "hour": 0,
+      "minute": 10,
       "interval": {
         "_info": "Einheit: minutes | hours | days | weeks",
         "value": 7,
@@ -69,5 +69,9 @@
     "objective": "pnl",
     "_objective_info": "'pnl' = hoechstes Endkapital mit MaxDD <= constraints.max_drawdown_pct; 'calmar' = bestes PnL/DD-Verhaeltnis",
     "_start_capital_info": "'auto' = aktueller Kontostand von Bitget beim Optimizer-Lauf; oder feste Zahl in USDT"
+  },
+  "live_vs_backtest_check_settings": {
+    "_info": "UTC-Stunde des taeglichen Live-vs-Backtest-Vergleichs. Je Bot eine eigene Stunde (mbot 5, dnabot 6, zerobot 7, jaegerbot-Selbstcheck 8, stbot 9, ltbbot 10, fibot 11), damit die Vergleiche nie gleichzeitig laufen (2026-12-09).",
+    "send_hour": 11
   }
 }
