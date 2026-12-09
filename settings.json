@@ -1,20 +1,51 @@
 {
   "echtgeld": {
-    "aktiv": true,
+    "aktiv": false,
     "papier_startkapital": 100,
-    "zwilling": false,
-    "_info": "zwilling=true (nur mit aktiv=true): nach jedem Echtgeld-Lauf handeln dieselben Strategien zusaetzlich im Papierkonto (artifacts/papier) als Kontroll-Zwilling, ohne Telegram, Logs logs/*_zwilling.log; das Cockpit zeigt ihn als fibot-zwilling. aktiv=false -> Papierhandel mit echten Bitget-Kursen (artifacts/papier/konto.json), keine echten Orders; true -> Echtgeld. Das Cockpit erkennt den Modus automatisch."
+    "_info": "aktiv=false -> Papierhandel mit echten Bitget-Kursen (artifacts/papier/konto.json), keine echten Orders; true -> Echtgeld. Das Cockpit erkennt den Modus automatisch."
   },
   "live_trading_settings": {
-    "max_open_positions": 3,
+    "max_open_positions": 8,
     "use_auto_optimizer_results": false,
     "active_strategies": [
       {
-        "symbol": "DOT/USDT:USDT",
-        "timeframe": "2h",
-        "leverage": 6,
+        "symbol": "JTO/USDT:USDT",
+        "timeframe": "15m",
+        "leverage": 4,
         "margin_mode": "isolated",
-        "risk_per_entry_pct": 0.75,
+        "risk_per_entry_pct": 3.0,
+        "active": true
+      },
+      {
+        "symbol": "PENGU/USDT:USDT",
+        "timeframe": "30m",
+        "leverage": 7,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 2.25,
+        "active": true
+      },
+      {
+        "symbol": "OP/USDT:USDT",
+        "timeframe": "1h",
+        "leverage": 9,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 1.5,
+        "active": true
+      },
+      {
+        "symbol": "BR/USDT:USDT",
+        "timeframe": "15m",
+        "leverage": 3,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 3.0,
+        "active": true
+      },
+      {
+        "symbol": "MAGIC/USDT:USDT",
+        "timeframe": "2h",
+        "leverage": 5,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 1.0,
         "active": true
       },
       {
@@ -26,11 +57,123 @@
         "active": true
       },
       {
-        "symbol": "BAT/USDT:USDT",
+        "symbol": "WAL/USDT:USDT",
         "timeframe": "1h",
+        "leverage": 9,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 1.5,
+        "active": true
+      },
+      {
+        "symbol": "FIL/USDT:USDT",
+        "timeframe": "15m",
+        "leverage": 9,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 1.5,
+        "active": true
+      },
+      {
+        "symbol": "HYPE/USDT:USDT",
+        "timeframe": "15m",
         "leverage": 3,
         "margin_mode": "isolated",
+        "risk_per_entry_pct": 3.0,
+        "active": true
+      },
+      {
+        "symbol": "UNI/USDT:USDT",
+        "timeframe": "1h",
+        "leverage": 5,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 3.0,
+        "active": true
+      },
+      {
+        "symbol": "PYTH/USDT:USDT",
+        "timeframe": "2h",
+        "leverage": 5,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 1.75,
+        "active": true
+      },
+      {
+        "symbol": "HBAR/USDT:USDT",
+        "timeframe": "15m",
+        "leverage": 5,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 2.25,
+        "active": true
+      },
+      {
+        "symbol": "SAND/USDT:USDT",
+        "timeframe": "1h",
+        "leverage": 4,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 2.75,
+        "active": true
+      },
+      {
+        "symbol": "SIREN/USDT:USDT",
+        "timeframe": "30m",
+        "leverage": 8,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 1.5,
+        "active": true
+      },
+      {
+        "symbol": "PEPE/USDT:USDT",
+        "timeframe": "6h",
+        "leverage": 10,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 1.0,
+        "active": true
+      },
+      {
+        "symbol": "SHIB/USDT:USDT",
+        "timeframe": "1h",
+        "leverage": 10,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 2.5,
+        "active": true
+      },
+      {
+        "symbol": "BAT/USDT:USDT",
+        "timeframe": "30m",
+        "leverage": 10,
+        "margin_mode": "isolated",
         "risk_per_entry_pct": 2.0,
+        "active": true
+      },
+      {
+        "symbol": "XLM/USDT:USDT",
+        "timeframe": "30m",
+        "leverage": 3,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 1.75,
+        "active": true
+      },
+      {
+        "symbol": "INJ/USDT:USDT",
+        "timeframe": "15m",
+        "leverage": 3,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 1.25,
+        "active": true
+      },
+      {
+        "symbol": "XRP/USDT:USDT",
+        "timeframe": "2h",
+        "leverage": 4,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 1.0,
+        "active": true
+      },
+      {
+        "symbol": "JUP/USDT:USDT",
+        "timeframe": "1h",
+        "leverage": 10,
+        "margin_mode": "isolated",
+        "risk_per_entry_pct": 1.5,
         "active": true
       }
     ],
