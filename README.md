@@ -670,3 +670,15 @@ Die Meldungen zum Nachziehen und zum Storno lassen sich mit `"telegram_order_upd
 ccxt>=4.2.0  pandas>=2.0.0  numpy>=1.24.0  scipy>=1.11.0  optuna>=3.0.0
 requests>=2.31.0  plotly>=5.0.0  openpyxl>=3.1.0  matplotlib  pytest>=7.0.0
 ```
+
+## Papier, Echtgeld und Kontroll-Zwilling
+
+`settings.json` → `"echtgeld"`:
+
+| Eintrag | Wirkung |
+|---|---|
+| `aktiv: true` | echte Orders auf Bitget (`secret.json`) |
+| `aktiv: false` | Papierhandel mit echten Bitget-Kursen (`artifacts/papier/konto.json`, Tracker `artifacts/tracker_papier`) |
+| `zwilling: true` | nur mit `aktiv: true`: nach den Echtgeld-Läufen startet `master_runner.py` dieselben Strategien noch einmal im Papierkonto (ohne Telegram, Logs `logs/*_zwilling.log`). Echte Orders bleiben dabei unberührt. Das Cockpit zeigt ihn als `fibot-zwilling`. |
+
+`update.sh` behält den ganzen `echtgeld`-Block.

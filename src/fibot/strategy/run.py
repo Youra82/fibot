@@ -31,6 +31,9 @@ SETTINGS = _lade_settings()
 if os.environ.get('FIBOT_PAPIER') not in ('0', '1'):
     os.environ['FIBOT_PAPIER'] = '0' if echtgeld_aktiv(SETTINGS) else '1'
 PAPIER = os.environ['FIBOT_PAPIER'] == '1'
+# Zwilling (master_runner, settings.json echtgeld.zwilling): Papierlauf neben dem Echtgeld-Lauf -> ohne Telegram,
+# eigene Logdatei, damit sich die Logs der beiden Laeufe nicht mischen
+ZWILLING = PAPIER and os.environ.get('FIBOT_ZWILLING') == '1'
 PAPIER_KONTO = os.path.join(PROJECT_ROOT, 'artifacts', 'papier', 'konto.json')
 
 from fibot.utils.exchange import Exchange, PapierExchange
@@ -46,7 +49,7 @@ def setup_logging(symbol: str, timeframe: str) -> logging.Logger:
     safe = f"{symbol.replace('/', '').replace(':', '')}_{timeframe}"
     log_dir = os.path.join(PROJECT_ROOT, 'logs')
     os.makedirs(log_dir, exist_ok=True)
-    log_file = os.path.join(log_dir, f'fibot_{safe}.log')
+    log_file = os.path.join(log_dir, f'fibot_{safe}{"_zwilling" if ZWILLING else ""}.log')
 
     logger_name = f'fibot_{safe}'
     logger = logging.getLogger(logger_name)
@@ -112,7 +115,7 @@ def main():
         accounts      = secrets.get('fibot', [])
         if isinstance(accounts, dict):
             accounts = [accounts]
-        telegram_cfg  = secrets.get('telegram', {})
+        telegram_cfg  = {} if ZWILLING else secrets.get('telegram', {})
         if PAPIER:
             accounts = [{'name': 'PAPIER'}]   # ein gemeinsames Papierkonto, nie eine echte Order
 

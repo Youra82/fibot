@@ -13,7 +13,7 @@ SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = SCRIPT_DIR
 sys.path.append(os.path.join(PROJECT_ROOT, 'src'))
 from fibot.utils.team_history import record_team, strategy_key
-from fibot.utils.papier import echtgeld_aktiv
+from fibot.utils.papier import echtgeld_aktiv, zwilling_aktiv
 
 log_dir  = os.path.join(PROJECT_ROOT, 'logs')
 os.makedirs(log_dir, exist_ok=True)
@@ -192,7 +192,38 @@ def main():
     except Exception as e:
         logging.warning(f"Teamhistorie nicht geschrieben: {e}")
 
-    # Wait for all to finish
+    warten(processes)
+
+    # Zwilling: nach den Echtgeld-Laeufen dieselben Strategien im Papierkonto (artifacts/papier, tracker_papier),
+    # ohne Telegram und ohne Eingriff ins echte Konto -- zur Kontrolle, ob Papier und Echtgeld gleich handeln.
+    if not papier and zwilling_aktiv(settings):
+        logging.info("Zwilling: dieselben Strategien zusaetzlich auf Papier (artifacts/papier/konto.json).")
+        try:
+            from fibot.utils.exchange import PapierExchange
+            from fibot.utils.papier import startkapital
+            konto = os.path.join(PROJECT_ROOT, 'artifacts', 'papier', 'konto.json')
+            for sym, oid in PapierExchange(konto, startkapital(settings, 100.0)).cancel_stale_entry_orders(active_symbols):
+                logging.warning(f"Housekeeper (Zwilling): Papier-Order {oid} auf {sym} ausserhalb des Portfolios storniert.")
+        except Exception as e:
+            logging.error(f"Housekeeper (Zwilling) fehlgeschlagen: {e}")
+        twins = []
+        for strategy in active_strategies:
+            if not strategy.get('active', False):
+                continue
+            cmd = [python_exe, run_script, '--symbol', strategy['symbol'], '--timeframe', strategy['timeframe']]
+            env = {**os.environ, 'FIBOT_PAPIER': '1', 'FIBOT_ZWILLING': '1'}
+            try:
+                twins.append((strategy['symbol'], strategy['timeframe'] + ' Zwilling',
+                              subprocess.Popen(cmd, cwd=SCRIPT_DIR, env=env)))
+            except Exception as e:
+                logging.error(f"Zwilling {strategy['symbol']} nicht gestartet: {e}")
+            time.sleep(3.0)
+        warten(twins)
+
+    logging.info("Master Runner abgeschlossen.")
+
+
+def warten(processes):
     for symbol, timeframe, proc in processes:
         try:
             proc.wait(timeout=300)  # max 5 min per run
@@ -204,8 +235,6 @@ def main():
         except subprocess.TimeoutExpired:
             logging.error(f"  {symbol} ({timeframe}) Timeout! Prozess wird beendet.")
             proc.kill()
-
-    logging.info("Master Runner abgeschlossen.")
 
 
 if __name__ == "__main__":

@@ -53,6 +53,12 @@ def echtgeld_aktiv(settings: dict) -> bool:
     return bool((settings.get("echtgeld") or {}).get("aktiv", True))
 
 
+def zwilling_aktiv(settings: dict) -> bool:
+    """Echtgeld-Betrieb mit Papier-Zwilling: "echtgeld": {"aktiv": true, "zwilling": true}. Der Zwilling handelt
+    dieselben Strategien zusaetzlich im Papierkonto (artifacts/papier, tracker_papier), ohne Telegram."""
+    return echtgeld_aktiv(settings) and (settings.get("echtgeld") or {}).get("zwilling") is True
+
+
 def startkapital(settings: dict, standard: float = 100.0) -> float:
     return float((settings.get("echtgeld") or {}).get("papier_startkapital", standard))
 

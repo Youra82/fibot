@@ -2,7 +2,8 @@
   "echtgeld": {
     "aktiv": true,
     "papier_startkapital": 100,
-    "_info": "aktiv=false -> Papierhandel mit echten Bitget-Kursen (artifacts/papier/konto.json), keine echten Orders; true -> Echtgeld. Das Cockpit erkennt den Modus automatisch."
+    "zwilling": false,
+    "_info": "zwilling=true (nur mit aktiv=true): nach jedem Echtgeld-Lauf handeln dieselben Strategien zusaetzlich im Papierkonto (artifacts/papier) als Kontroll-Zwilling, ohne Telegram, Logs logs/*_zwilling.log; das Cockpit zeigt ihn als fibot-zwilling. aktiv=false -> Papierhandel mit echten Bitget-Kursen (artifacts/papier/konto.json), keine echten Orders; true -> Echtgeld. Das Cockpit erkennt den Modus automatisch."
   },
   "live_trading_settings": {
     "max_open_positions": 3,
