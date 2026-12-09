@@ -9,6 +9,8 @@ import os
 import time
 import logging
 
+LAUF_START = time.time()   # Zeitbudget des Zwillings (naechster Lauf in 15 min)
+
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = SCRIPT_DIR
 sys.path.append(os.path.join(PROJECT_ROOT, 'src'))
@@ -206,22 +208,70 @@ def main():
                 logging.warning(f"Housekeeper (Zwilling): Papier-Order {oid} auf {sym} ausserhalb des Portfolios storniert.")
         except Exception as e:
             logging.error(f"Housekeeper (Zwilling) fehlgeschlagen: {e}")
-        twins = []
-        for strategy in active_strategies:
+        # Nacheinander statt parallel (parallele Zwillinge brachten den MiniPC am 09.12. in den OOM), nur bei genug
+        # freiem Speicher, nicht waehrend einer Optimierung, und mit Zeitbudget: der naechste Echtgeld-Lauf (gleiche
+        # Sperre fibot.lock, alle 15 min) darf nie warten muessen.
+        frist = LAUF_START + 11 * 60
+        opt = _optimierung_laeuft()
+        if opt:
+            logging.info(f"Zwilling: Optimierung von {opt} laeuft -- Zwillingsrunde ausgesetzt.")
+        for strategy in ([] if opt else active_strategies):
             if not strategy.get('active', False):
                 continue
+            if time.time() >= frist or not _speicher_abwarten(frist):
+                logging.warning("Zwilling: Zeitbudget/Speicher erschoepft -- restliche Strategien in diesem Lauf ausgelassen.")
+                break
             cmd = [python_exe, run_script, '--symbol', strategy['symbol'], '--timeframe', strategy['timeframe']]
             env = {**os.environ, 'FIBOT_PAPIER': '1', 'FIBOT_ZWILLING': '1'}
             try:
-                twins.append((strategy['symbol'], strategy['timeframe'] + ' Zwilling',
-                              subprocess.Popen(cmd, cwd=SCRIPT_DIR, env=env)))
+                subprocess.run(cmd, cwd=SCRIPT_DIR, env=env, timeout=max(30, min(300, frist - time.time())))
+            except subprocess.TimeoutExpired:
+                logging.warning(f"Zwilling {strategy['symbol']} ({strategy['timeframe']}): Zeitlimit -- abgebrochen.")
             except Exception as e:
-                logging.error(f"Zwilling {strategy['symbol']} nicht gestartet: {e}")
-            time.sleep(3.0)
-        warten(twins)
+                logging.error(f"Zwilling {strategy['symbol']} nicht gelaufen: {e}")
 
     logging.info("Master Runner abgeschlossen.")
 
+
+
+def _speicher_frei_mb():
+    """MemAvailable in MB (Linux); None, wenn unbekannt (dann keine Bremse)."""
+    try:
+        with open('/proc/meminfo') as f:
+            for z in f:
+                if z.startswith('MemAvailable:'):
+                    return int(z.split()[1]) // 1024
+    except Exception:
+        return None
+    return None
+
+
+def _speicher_abwarten(frist, mindest_mb=1000):
+    """Zwilling: erst starten, wenn genug Speicher frei ist; hoechstens bis zur Frist (Unix-Zeit) warten."""
+    while True:
+        frei = _speicher_frei_mb()
+        if frei is None or frei >= mindest_mb:
+            return True
+        if time.time() >= frist:
+            return False
+        time.sleep(10)
+
+def _optimierung_laeuft(max_alter_h=12):
+    """Name des Bots, dessen Optimierung gerade laeuft, sonst None. Sucht in allen Bot-Ordnern neben diesem (bis 3
+    Ebenen tief, ohne versteckte Ordner wie .venv) nach frischen Marken ".*_in_progress" -- erkennt so auch neu
+    hinzugekommene Bots. Aelter als 12 h = Rest eines abgebrochenen Laufs (z. B. OOM), zaehlt nicht. Laeuft eine
+    Optimierung, setzt die Zwillingsrunde aus: Optimierer und Zwillinge sollen den MiniPC nie gleichzeitig belasten."""
+    import glob
+    import time as _t
+    basis = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for muster in ('*', '*/*', '*/*/*'):
+        for p in glob.glob(os.path.join(basis, muster, '.*_in_progress')):
+            try:
+                if _t.time() - os.path.getmtime(p) < max_alter_h * 3600:
+                    return os.path.relpath(p, basis).split(os.sep)[0]
+            except OSError:
+                pass
+    return None
 
 def warten(processes):
     for symbol, timeframe, proc in processes:
